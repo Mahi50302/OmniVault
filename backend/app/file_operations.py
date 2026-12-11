@@ -1,14 +1,14 @@
 
-import sqlite3
+from app.database import get_connection
 
 
 # Function to display all files
 def list_files():
 
-    connection = sqlite3.connect("omnivault.db")
+    connection = get_connection()
 
     cursor = connection.execute(
-        "SELECT file_name, size_mb FROM files"
+        "SELECT id ,file_name, size_mb FROM files"
     )
 
     files = cursor.fetchall()
@@ -21,7 +21,7 @@ def list_files():
 # Function to add a new file
 def add_file(file_name, size_mb):
 
-    connection = sqlite3.connect("omnivault.db")
+    connection = get_connection()
 
     connection.execute("""
         INSERT INTO files (file_name, size_mb, is_encrypted)
@@ -30,18 +30,18 @@ def add_file(file_name, size_mb):
 
     connection.commit()
 
-    print("File added successfully!")
-
     connection.close()
+
+    return True
 
 
 # Function to search for a file
 def search_file(file_name):
 
-    connection = sqlite3.connect("omnivault.db")
+    connection = get_connection()
 
     cursor = connection.execute("""
-        SELECT file_name, size_mb
+        SELECT id, file_name, size_mb
         FROM files
         WHERE file_name = ?
     """, (file_name,))
@@ -50,37 +50,47 @@ def search_file(file_name):
 
     connection.close()
 
-    if results:
-        print("File found:")
-
-        for file in results:
-            print(file)
-
-    else:
-        print("File not found!")
+    return results
 
 
-# Function to delete a file record
-def delete_file(file_name):
 
-    connection = sqlite3.connect("omnivault.db")
+# Function to delete a file using its unique ID
+def delete_file(file_id):
+
+    connection = get_connection()
 
     cursor = connection.execute("""
         DELETE FROM files
-        WHERE file_name = ?
-    """, (file_name,))
+        WHERE id = ?
+    """, (file_id,))
+
+    deleted_count = cursor.rowcount
 
     connection.commit()
 
-    if cursor.rowcount > 0:
-        print("File deleted successfully!")
-    else:
-        print("File not found!")
+    connection.close()
+
+    return deleted_count
+
+
+# Function to update file information using its unique ID
+def update_file(file_id, new_size_mb):
+
+    connection = get_connection()
+
+    cursor = connection.execute("""
+        UPDATE files
+        SET size_mb = ?
+        WHERE id = ?
+    """, (new_size_mb, file_id))
+
+    updated_count = cursor.rowcount
+
+    connection.commit()
 
     connection.close()
 
-
-# Test the functions
+    return updated_count
 if __name__ == "__main__":
 
     print("Testing OmniVault file operations")

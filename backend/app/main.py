@@ -1,12 +1,28 @@
 
-from fastapi import FastAPI
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field, StringConstraints
+from typing import Annotated
 
-from app.file_operations import list_files, add_file
+from app.file_operations import (
+    list_files,
+    add_file,
+    search_file,
+    delete_file,
+    update_file
+)
+
+# Model for incoming file information
+class FileCreate(BaseModel):
+    file_name: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1)
+    ]
+    size_mb: float = Field(gt=0, le=100)
 
 
-# Blueprint for file information
-class File(BaseModel):
+# Model for file information returned by the API
+class FileResponse(BaseModel):
+    id: int
     file_name: str
     size_mb: float
 
@@ -38,23 +54,25 @@ def health_check():
     }
 
 
-# Get all files from database
-@app.get("/files")
+# Get all files
+@app.get("/files", response_model=list[FileResponse])
 def get_files():
 
     files = list_files()
 
-    return {
-        "files": [
-            File(file_name=file[0], size_mb=file[1])
-            for file in files
-        ]
-    }
+    return [
+        FileResponse(
+            id=file[0],
+            file_name=file[1],
+            size_mb=file[2]
+        )
+        for file in files
+    ]
 
 
-# Add a new file to database
-@app.post("/files")
-def create_file(file: File):
+# Add a new file
+@app.post("/files", status_code=201)
+def create_file(file: FileCreate):
 
     add_file(file.file_name, file.size_mb)
 
@@ -62,4 +80,61 @@ def create_file(file: File):
         "message": "File added successfully!",
         "file_name": file.file_name,
         "size_mb": file.size_mb
+    }
+
+
+# Search for files by name
+@app.get("/files/search/{file_name}")
+def find_file(file_name: str):
+
+    files = search_file(file_name)
+
+    if not files:
+        return {"message": "File not found!"}
+
+    return [
+        FileResponse(
+            id=file[0],
+            file_name=file[1],
+            size_mb=file[2]
+        )
+        for file in files
+    ]
+
+
+# Delete a file using its ID
+@app.delete("/files/{file_id}")
+def remove_file(file_id: int):
+
+    deleted_count = delete_file(file_id)
+
+    if deleted_count == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="File not found!"
+        )
+
+    return {
+        "message": "File deleted successfully!",
+        "file_id": file_id,
+        "deleted_records": deleted_count
+    }
+
+# Update a file using its ID
+@app.put("/files/{file_id}")
+def modify_file(file_id: int, new_size_mb: float):
+
+    updated_count = update_file(file_id, new_size_mb)
+
+    if updated_count == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="File not found!"
+        )
+
+    return {
+        "message": "File updated successfully!",
+        "file_id": file_id,
+        "new_size_mb": new_size_mb,
+        "updated_records": updated_count
     }
