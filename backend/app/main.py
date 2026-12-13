@@ -18,6 +18,9 @@ class FileCreate(BaseModel):
         StringConstraints(strip_whitespace=True, min_length=1)
     ]
     size_mb: float = Field(gt=0, le=100)
+    # Model for updating file information
+class FileUpdate(BaseModel):
+    size_mb: float = Field(gt=0, le=100)
 
 
 # Model for file information returned by the API
@@ -121,10 +124,11 @@ def remove_file(file_id: int):
     }
 
 # Update a file using its ID
+# Update a file using its ID
 @app.put("/files/{file_id}")
-def modify_file(file_id: int, new_size_mb: float):
+def modify_file(file_id: int, file: FileUpdate):
 
-    updated_count = update_file(file_id, new_size_mb)
+    updated_count = update_file(file_id, file.size_mb)
 
     if updated_count == 0:
         raise HTTPException(
@@ -135,6 +139,6 @@ def modify_file(file_id: int, new_size_mb: float):
     return {
         "message": "File updated successfully!",
         "file_id": file_id,
-        "new_size_mb": new_size_mb,
+        "new_size_mb": file.size_mb,
         "updated_records": updated_count
     }

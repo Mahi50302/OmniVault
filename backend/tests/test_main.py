@@ -20,7 +20,6 @@ def test_database(tmp_path, monkeypatch):
     yield
 
 
-
 client = TestClient(app)
 
 
@@ -93,7 +92,10 @@ def test_update_file(test_database):
     file_id = files[0][0]
 
     response = client.put(
-        f"/files/{file_id}?new_size_mb=10"
+        f"/files/{file_id}",
+        json={
+            "size_mb": 10
+        }
     )
 
     assert response.status_code == 200
